@@ -1,0 +1,164 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MODERATOR
+  CURATOR
+  MENTOR
+  MEMBER
+}
+
+enum TestType {
+  mcq
+  discursive
+}
+
+enum MedalRarity {
+  common
+  uncommon
+  rare
+  epic
+  legendary
+  absolute
+}
+
+model User {
+  id           String    @id
+  nickname     String    @unique
+  email        String?   @unique
+  passwordHash String    @map("password_hash")
+  role         Role      @default(MEMBER)
+  xp           Int       @default(0)
+  level        Int       @default(1)
+  blockedUntil DateTime? @map("blocked_until")
+  avatarUrl    String?   @map("avatar_url")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  results      Result[]
+  xpLogs       XpLog[]
+  chatMessages ChatMessage[]
+  userMedals   UserMedal[]
+
+  @@map("users")
+}
+
+model Book {
+  id          String    @id @default(cuid())
+  title       String
+  category    String
+  description String
+  difficulty  String
+  tags        String[]
+
+  chapters    Chapter[]
+  tests       Test[]
+  results     Result[]
+
+  @@index([category])
+  @@map("books")
+}
+
+model Chapter {
+  id              String  @id @default(cuid())
+  bookId          String  @map("book_id")
+  title           String
+  content         String
+  illustrationSvg String? @map("illustration_svg")
+  orderIndex      Int     @map("order_index")
+
+  book            Book    @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([bookId, orderIndex])
+  @@map("chapters")
+}
+
+model Test {
+  id            String   @id @default(cuid())
+  bookId        String   @map("book_id")
+  question      String
+  type          TestType
+  correctAnswer String   @map("correct_answer")
+
+  book          Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@index([bookId])
+  @@map("tests")
+}
+
+model Result {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  bookId    String   @map("book_id")
+  score     Float
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([bookId, createdAt])
+  @@map("results")
+}
+
+model XpLog {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  amount    Int
+  reason    String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("xp_logs")
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  room      String
+  message   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([room, createdAt])
+  @@map("chat_messages")
+}
+
+model Medal {
+  id          String      @id @default(cuid())
+  name        String
+  description String
+  rarity      MedalRarity
+  iconSvg     String      @map("icon_svg")
+
+  userMedals  UserMedal[]
+
+  @@unique([name])
+  @@index([rarity])
+  @@map("medals")
+}
+
+model UserMedal {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  medalId   String   @map("medal_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  medal     Medal    @relation(fields: [medalId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, medalId])
+  @@index([userId, createdAt])
+  @@map("user_medals")
+}
+
